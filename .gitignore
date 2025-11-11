@@ -1,0 +1,39 @@
+# Environment
+.env
+.env.local
+
+# Go
+backend/bin/
+backend/tmp/
+backend/*.exe
+backend/storage/uploads/photos/*
+backend/storage/uploads/tours/*
+backend/storage/uploads/documents/*
+backend/storage/uploads/avatars/*
+!backend/storage/uploads/photos/.gitkeep
+!backend/storage/uploads/tours/.gitkeep
+!backend/storage/uploads/documents/.gitkeep
+!backend/storage/uploads/avatars/.gitkeep
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Workers
+workers/vendor/
+workers/composer.lock
+workers/logs/
+
+# Logs
+backend/*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
