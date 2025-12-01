@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Запрос отклонён — RentFolio</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f8fafc; }
+  .container { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #ef4444, #dc2626); padding: 40px 32px; text-align: center; }
+  .logo { font-size: 28px; font-weight: 700; color: #fff; }
+  .header-title { color: rgba(255,255,255,0.9); font-size: 16px; margin-top: 8px; }
+  .body { padding: 32px; color: #1a1a2e; }
+  .info-card { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 20px; margin: 20px 0; }
+  .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #fee2e2; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: #6b7280; font-size: 14px; }
+  .info-value { font-weight: 600; font-size: 14px; }
+  .reason-block { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .btn { display: block; width: fit-content; margin: 24px auto; padding: 14px 32px; background: #8B5CF6; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; }
+  .footer { background: #f8fafc; padding: 20px 32px; text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">RentFolio</div>
+    <div class="header-title">Запрос на бронирование отклонён</div>
+  </div>
+  <div class="body">
+    <p>Здравствуйте, {{ guest_name }}!</p>
+    <p>К сожалению, хост отклонил ваш запрос на бронирование.</p>
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-label">Объект</span>
+        <span class="info-value">{{ property_title }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Заезд</span>
+        <span class="info-value">{{ check_in }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Выезд</span>
+        <span class="info-value">{{ check_out }}</span>
+      </div>
+    </div>
+    {% if reason is not empty %}
+    <div class="reason-block">
+      <strong>Причина:</strong> {{ reason }}
+    </div>
+    {% endif %}
+    <p>Не расстраивайтесь! Вы можете найти другие подходящие варианты на нашей платформе.</p>
+    <a href="/" class="btn">Найти другой вариант</a>
+  </div>
+  <div class="footer">© 2026 RentFolio</div>
+</div>
+</body>
+</html>

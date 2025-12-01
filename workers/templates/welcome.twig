@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Добро пожаловать в RentFolio</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'DM Sans', Arial, sans-serif; background: #f8f7f4; color: #1a1a2e; }
+  .wrapper { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { background: #1a1a2e; padding: 40px; text-align: center; }
+  .logo { color: #c9a84c; font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+  .content { padding: 48px 40px; }
+  h1 { font-size: 24px; margin-bottom: 16px; }
+  p { color: #4a4a6a; line-height: 1.7; margin-bottom: 16px; }
+  .btn { display: inline-block; background: #c9a84c; color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; margin-top: 8px; }
+  .footer { padding: 24px 40px; border-top: 1px solid #f0ede8; text-align: center; color: #8888aa; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="header">
+    <div class="logo">RentFolio</div>
+  </div>
+  <div class="content">
+    <h1>Привет, {{ name }}! 👋</h1>
+    <p>Добро пожаловать в RentFolio — платформу аренды жилья нового поколения.</p>
+    <p>Здесь вы можете найти уникальные объекты с AI-поиском, виртуальными турами и мгновенным бронированием.</p>
+    <p>Начните знакомство с платформой прямо сейчас:</p>
+    <a href="{{ app_url ?? 'https://rentfolio.com' }}" class="btn">Открыть RentFolio</a>
+  </div>
+  <div class="footer">
+    <p>© 2026 RentFolio · Premium Rental Platform</p>
+    <p>Вы получили это письмо, так как зарегистрировались на платформе.</p>
+  </div>
+</div>
+</body>
+</html>

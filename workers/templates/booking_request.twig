@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Новый запрос на бронирование — RentFolio</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f8fafc; color: #1a1a2e; }
+  .container { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .header { background: linear-gradient(135deg, #8B5CF6, #6D28D9); padding: 40px 32px; text-align: center; }
+  .logo { font-size: 28px; font-weight: 700; color: #fff; letter-spacing: -0.02em; margin-bottom: 8px; }
+  .header-title { color: rgba(255,255,255,0.9); font-size: 16px; }
+  .body { padding: 32px; }
+  .greeting { font-size: 18px; font-weight: 600; margin-bottom: 16px; }
+  .info-card { background: #f8f5ff; border: 1px solid #e8d5ff; border-radius: 12px; padding: 20px; margin: 20px 0; }
+  .info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #ede8ff; }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: #6b7280; font-size: 14px; }
+  .info-value { font-weight: 600; font-size: 14px; }
+  .btn { display: block; width: fit-content; margin: 24px auto; padding: 14px 32px; background: #8B5CF6; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; text-align: center; }
+  .footer { background: #f8fafc; padding: 20px 32px; text-align: center; color: #9ca3af; font-size: 12px; border-top: 1px solid #e5e7eb; }
+  .highlight { color: #8B5CF6; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">RentFolio</div>
+    <div class="header-title">Новый запрос на бронирование</div>
+  </div>
+  <div class="body">
+    <p class="greeting">Здравствуйте, {{ host_name }}!</p>
+    <p>Гость <span class="highlight">{{ guest_name }}</span> хочет забронировать ваш объект.</p>
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-label">Объект</span>
+        <span class="info-value">{{ property_title }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Заезд</span>
+        <span class="info-value">{{ check_in }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Выезд</span>
+        <span class="info-value">{{ check_out }}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Стоимость</span>
+        <span class="info-value">{{ total_price }} {{ currency }}</span>
+      </div>
+    </div>
+    <p>У вас есть <strong>24 часа</strong> для подтверждения или отклонения запроса. После истечения времени заявка будет автоматически отклонена.</p>
+    <a href="{{ booking_url }}" class="btn">Рассмотреть заявку</a>
+  </div>
+  <div class="footer">
+    © 2026 RentFolio · Если у вас есть вопросы, свяжитесь с нами в чате
+  </div>
+</div>
+</body>
+</html>
