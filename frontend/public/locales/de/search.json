@@ -1,0 +1,8 @@
+{
+  "placeholder": "Objekte suchen...",
+  "voice_start": "Sprachsuche",
+  "voice_stop": "Aufnahme stoppen",
+  "voice_not_supported": "Sprachsuche nicht unterstützt",
+  "results": "{{count}} Ergebnisse",
+  "no_results": "Keine Ergebnisse"
+}

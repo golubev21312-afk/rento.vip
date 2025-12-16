@@ -1,0 +1,8 @@
+{
+  "placeholder": "Search properties...",
+  "voice_start": "Voice search",
+  "voice_stop": "Stop recording",
+  "voice_not_supported": "Voice search not supported",
+  "results": "{{count}} results",
+  "no_results": "No results found"
+}
