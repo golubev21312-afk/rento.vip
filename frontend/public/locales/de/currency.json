@@ -1,0 +1,12 @@
+{
+  "select": "Währung",
+  "USD": "US-Dollar",
+  "EUR": "Euro",
+  "RUB": "Rubel",
+  "GBP": "Pfund",
+  "CNY": "Yuan",
+  "JPY": "Yen",
+  "AED": "Dirham",
+  "TRY": "Lira",
+  "THB": "Baht"
+}
