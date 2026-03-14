@@ -78,6 +78,7 @@
     "archive": "Archivieren",
     "archive_confirm": "Buchung ins Archiv verschieben?",
     "status": {
+      "pending_payment": "Zahlung ausstehend",
       "pending": "Ausstehend",
       "confirmed": "Bestätigt",
       "cancelled": "Storniert",
@@ -85,6 +86,23 @@
       "auto_rejected": "Auto-abgelehnt",
       "completed": "Abgeschlossen"
     }
+  },
+  "payment": {
+    "pay_now": "Jetzt bezahlen",
+    "payment_required": "Zahlung erforderlich",
+    "payment_required_desc": "Ihre Buchung ist reserviert. Bitte bezahlen Sie innerhalb von 24 Stunden, sonst wird sie storniert.",
+    "success_title": "Zahlung erfolgreich",
+    "success_desc": "Vielen Dank! Ihre Buchung ist bestätigt. Der Gastgeber wird Ihre Anfrage in Kürze prüfen.",
+    "cancel_title": "Zahlung nicht abgeschlossen",
+    "cancel_desc": "Sie haben die Zahlungsseite geschlossen. Ihre Buchung wurde gespeichert — Sie können später bezahlen.",
+    "try_again": "Erneut versuchen",
+    "view_booking": "Buchung ansehen",
+    "go_home": "Zur Startseite",
+    "status_paid": "Bezahlt",
+    "status_unpaid": "Nicht bezahlt",
+    "status_processing": "Wird verarbeitet",
+    "status_refunded": "Erstattet",
+    "refund_warning": "Bei Stornierung wird der Betrag innerhalb von 5–10 Werktagen zurückerstattet."
   },
   "dashboard": {
     "guest_title": "Meine Buchungen",

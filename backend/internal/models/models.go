@@ -217,12 +217,13 @@ type PricingRule struct {
 type BookingStatus string
 
 const (
-	BookingPending      BookingStatus = "pending"
-	BookingConfirmed    BookingStatus = "confirmed"
-	BookingCancelled    BookingStatus = "cancelled"
-	BookingRejected     BookingStatus = "rejected"
-	BookingAutoRejected BookingStatus = "auto_rejected"
-	BookingCompleted    BookingStatus = "completed"
+	BookingPendingPayment BookingStatus = "pending_payment"
+	BookingPending        BookingStatus = "pending"
+	BookingConfirmed      BookingStatus = "confirmed"
+	BookingCancelled      BookingStatus = "cancelled"
+	BookingRejected       BookingStatus = "rejected"
+	BookingAutoRejected   BookingStatus = "auto_rejected"
+	BookingCompleted      BookingStatus = "completed"
 )
 
 type Booking struct {
@@ -239,6 +240,8 @@ type Booking struct {
 	Currency           string        `json:"currency" db:"currency"`
 	PromoCode          *string       `json:"promo_code,omitempty" db:"promo_code"`
 	Status             BookingStatus `json:"status" db:"status"`
+	PaymentIntentID    *string       `json:"payment_intent_id,omitempty" db:"payment_intent_id"`
+	PaymentStatus      string        `json:"payment_status" db:"payment_status"`
 	CancellationReason *string       `json:"cancellation_reason,omitempty" db:"cancellation_reason"`
 	ArchivedAt         *time.Time    `json:"archived_at,omitempty" db:"archived_at"`
 	CreatedAt          time.Time     `json:"created_at" db:"created_at"`

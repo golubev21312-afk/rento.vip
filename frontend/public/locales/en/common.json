@@ -78,6 +78,7 @@
     "archive": "Archive",
     "archive_confirm": "Move this booking to archive?",
     "status": {
+      "pending_payment": "Awaiting Payment",
       "pending": "Pending",
       "confirmed": "Confirmed",
       "cancelled": "Cancelled",
@@ -85,6 +86,23 @@
       "auto_rejected": "Auto-rejected",
       "completed": "Completed"
     }
+  },
+  "payment": {
+    "pay_now": "Pay Now",
+    "payment_required": "Payment Required",
+    "payment_required_desc": "Your booking is reserved. Please pay within 24 hours or it will be cancelled.",
+    "success_title": "Payment Successful",
+    "success_desc": "Thank you! Your booking is confirmed. The host will review your request shortly.",
+    "cancel_title": "Payment Not Completed",
+    "cancel_desc": "You closed the payment page. Your booking is saved — you can pay later.",
+    "try_again": "Try Again",
+    "view_booking": "View Booking",
+    "go_home": "Go Home",
+    "status_paid": "Paid",
+    "status_unpaid": "Unpaid",
+    "status_processing": "Processing",
+    "status_refunded": "Refunded",
+    "refund_warning": "If cancelled, funds will be returned within 5–10 business days."
   },
   "dashboard": {
     "guest_title": "My Bookings",

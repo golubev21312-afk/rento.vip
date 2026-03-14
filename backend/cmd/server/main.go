@@ -236,7 +236,10 @@ func main() {
 	// bookingRepo инициализирован ранее (до propsAuth) чтобы обойти Fiber v3 route interception
 	notifRepo := repository.NewNotificationRepository(pool)
 	notifSvc := services.NewNotificationService(notifRepo, userRepo, pool, log)
-	bookingSvc := services.NewBookingService(bookingRepo, propRepo, userRepo, notifSvc, cfg, log)
+	// Payment  — до bookingSvc, т.к. CancelBooking использует paymentSvc
+	paymentSvc := services.NewPaymentService(bookingRepo, cfg.Stripe.SecretKey, cfg.Stripe.WebhookSecret, cfg.Frontend, log)
+	paymentHandler := handlers.NewPaymentHandler(paymentSvc, log)
+	bookingSvc := services.NewBookingService(bookingRepo, propRepo, userRepo, notifSvc, paymentSvc, cfg, log)
 	bookingHandler := handlers.NewBookingHandler(bookingSvc, log)
 	promoRepo := repository.NewPromoRepository(pool)
 	promoSvc := services.NewPromoService(promoRepo, log)
@@ -247,6 +250,14 @@ func main() {
 	convRepo := repository.NewConversationRepository(pool)
 	chatSvc := services.NewChatService(convRepo, userRepo, notifSvc, hub, log)
 	chatHandler := handlers.NewChatHandler(chatSvc, hub, cfg, log)
+
+	// Payment routes (Фаза 08)
+	// Webhook — без JWT, Stripe подписывает через Stripe-Signature
+	api.Post("/payments/webhook", paymentHandler.Webhook)
+	// Защищённые
+	paymentsAuth := api.Group("/payments", middleware.JWTAuth(cfg.JWT, pool))
+	paymentsAuth.Post("/checkout", paymentHandler.CreateCheckout)
+	paymentsAuth.Get("/:booking_id/status", paymentHandler.GetStatus)
 
 	// Bookings routes
 	bookingsAuth := api.Group("/bookings", middleware.JWTAuth(cfg.JWT, pool))
@@ -383,14 +394,14 @@ func main() {
 		}
 		var items strings.Builder
 		labels := map[string]string{
-			"PHASE_01_FOUNDATION":                        "Фаза 01 — Фундамент",
-			"PHASE_02_AUTH":                              "Фаза 02 — Аутентификация и профиль",
-			"PHASE_03_PROPERTIES":                        "Фаза 03 — Объекты: CRUD, Inline Edit, Фото",
-			"PHASE_04_SEARCH_TOURS_PRICING_ICAL":         "Фаза 04 — Поиск, 360° Туры, Цены, iCal",
-			"PHASE_05_BOOKINGS_CHAT_NOTIFICATIONS":       "Фаза 05 — Бронирования, Чат, Уведомления",
-			"PHASE_06_REVIEWS_WISHLIST_VERIFICATION":     "Фаза 06 — Отзывы, Wishlist, Верификация",
-			"PHASE_07_ANALYTICS_ADMIN":                   "Фаза 07 — Аналитика, Admin, Полировка",
-			"TRANSLATIONS_I18N":                          "Переводы и i18n",
+			"PHASE_01_FOUNDATION":                    "Фаза 01 — Фундамент",
+			"PHASE_02_AUTH":                          "Фаза 02 — Аутентификация и профиль",
+			"PHASE_03_PROPERTIES":                    "Фаза 03 — Объекты: CRUD, Inline Edit, Фото",
+			"PHASE_04_SEARCH_TOURS_PRICING_ICAL":     "Фаза 04 — Поиск, 360° Туры, Цены, iCal",
+			"PHASE_05_BOOKINGS_CHAT_NOTIFICATIONS":   "Фаза 05 — Бронирования, Чат, Уведомления",
+			"PHASE_06_REVIEWS_WISHLIST_VERIFICATION": "Фаза 06 — Отзывы, Wishlist, Верификация",
+			"PHASE_07_ANALYTICS_ADMIN":               "Фаза 07 — Аналитика, Admin, Полировка",
+			"TRANSLATIONS_I18N":                      "Переводы и i18n",
 		}
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {

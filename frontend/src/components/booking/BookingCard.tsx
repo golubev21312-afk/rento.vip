@@ -8,6 +8,7 @@ import type { Booking, BookingStatus } from '@/api/types'
 import { archiveBooking } from '@/api/bookings'
 
 const STATUS_COLORS: Record<BookingStatus, string> = {
+  pending_payment: 'var(--color-warning)',
   pending: 'var(--color-warning)',
   confirmed: 'var(--color-success)',
   cancelled: 'var(--color-text-secondary)',
@@ -17,6 +18,7 @@ const STATUS_COLORS: Record<BookingStatus, string> = {
 }
 
 const STATUS_BG: Record<BookingStatus, string> = {
+  pending_payment: 'var(--color-warning-light, #fffbeb)',
   pending: 'var(--color-warning-light, #fffbeb)',
   confirmed: 'var(--color-success-light, #f0fdf4)',
   cancelled: 'var(--color-bg-secondary)',

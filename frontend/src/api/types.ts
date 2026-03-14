@@ -259,12 +259,15 @@ export interface PriceCalculation {
 // ── Bookings ──────────────────────────────────────────────────────────────
 
 export type BookingStatus =
+  | 'pending_payment'
   | 'pending'
   | 'confirmed'
   | 'cancelled'
   | 'rejected'
   | 'auto_rejected'
   | 'completed'
+
+export type PaymentStatus = 'unpaid' | 'processing' | 'paid' | 'refunded'
 
 export interface Booking {
   id: string
@@ -280,6 +283,8 @@ export interface Booking {
   currency: string
   promo_code?: string
   status: BookingStatus
+  payment_intent_id?: string
+  payment_status: PaymentStatus
   cancellation_reason?: string
   archived_at?: string
   created_at: string

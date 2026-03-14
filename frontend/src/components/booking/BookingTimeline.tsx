@@ -11,7 +11,7 @@ interface Props {
   currentUserId: string
 }
 
-const STEPS: BookingStatus[] = ['pending', 'confirmed', 'completed']
+const STEPS: BookingStatus[] = ['pending_payment', 'pending', 'confirmed', 'completed']
 
 function getStepIndex(status: BookingStatus): number {
   const i = STEPS.indexOf(status)
@@ -190,7 +190,7 @@ export default function BookingTimeline({ booking, currentUserId }: Props) {
       )}
 
       {/* Кнопка отмены для гостя (pending / confirmed) */}
-      {isGuest && (booking.status === 'pending' || booking.status === 'confirmed') && (
+      {isGuest && (booking.status === 'pending_payment' || booking.status === 'pending' || booking.status === 'confirmed') && (
         <button
           onClick={() => setShowCancel(true)}
           disabled={loading}

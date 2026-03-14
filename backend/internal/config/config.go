@@ -16,6 +16,7 @@ type Config struct {
 	VAPID    VAPIDConfig
 	SMTP     SMTPConfig
 	Fixer    FixerConfig
+	Stripe   StripeConfig
 	Frontend string
 }
 
@@ -72,6 +73,11 @@ type SMTPConfig struct {
 type FixerConfig struct {
 	APIKey       string
 	BaseCurrency string
+}
+
+type StripeConfig struct {
+	SecretKey     string
+	WebhookSecret string
 }
 
 // Load читает .env и env переменные через viper.
@@ -158,6 +164,10 @@ func Load() (*Config, error) {
 		Fixer: FixerConfig{
 			APIKey:       v.GetString("FIXER_API_KEY"),
 			BaseCurrency: v.GetString("FIXER_BASE_CURRENCY"),
+		},
+		Stripe: StripeConfig{
+			SecretKey:     v.GetString("STRIPE_SECRET_KEY"),
+			WebhookSecret: v.GetString("STRIPE_WEBHOOK_SECRET"),
 		},
 		Frontend: v.GetString("FRONTEND_URL"),
 	}

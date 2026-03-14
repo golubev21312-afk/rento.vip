@@ -32,12 +32,13 @@ type PromoValidation struct {
 
 // BookingService — бизнес-логика бронирований.
 type BookingService struct {
-	bookings  *repository.BookingRepository
-	props     *repository.PropertyRepository
-	users     *repository.UserRepository
-	notifSvc  *NotificationService
-	cfg       *config.Config
-	log       *zap.Logger
+	bookings   *repository.BookingRepository
+	props      *repository.PropertyRepository
+	users      *repository.UserRepository
+	notifSvc   *NotificationService
+	paymentSvc *PaymentService
+	cfg        *config.Config
+	log        *zap.Logger
 }
 
 func NewBookingService(
@@ -45,16 +46,18 @@ func NewBookingService(
 	props *repository.PropertyRepository,
 	users *repository.UserRepository,
 	notifSvc *NotificationService,
+	paymentSvc *PaymentService,
 	cfg *config.Config,
 	log *zap.Logger,
 ) *BookingService {
 	return &BookingService{
-		bookings: bookings,
-		props:    props,
-		users:    users,
-		notifSvc: notifSvc,
-		cfg:      cfg,
-		log:      log,
+		bookings:   bookings,
+		props:      props,
+		users:      users,
+		notifSvc:   notifSvc,
+		paymentSvc: paymentSvc,
+		cfg:        cfg,
+		log:        log,
 	}
 }
 
@@ -98,10 +101,11 @@ func (s *BookingService) Create(ctx context.Context, guestID string, req CreateB
 	}
 
 	total := math.Max(0, base-discount)
-	status := models.BookingPending
-	if prop.InstantBook {
-		status = models.BookingConfirmed
-	}
+
+	// Все брони начинаются с pending_payment — оплата через Stripe.
+	// После оплаты webhook переводит в pending (ожидание хоста) или confirmed (instant_book).
+	status := models.BookingPendingPayment
+	instantBook := prop.InstantBook
 
 	b := &models.Booking{
 		PropertyID:     req.PropertyID,
@@ -116,6 +120,7 @@ func (s *BookingService) Create(ctx context.Context, guestID string, req CreateB
 		Currency:       prop.Currency,
 		PromoCode:      promoCode,
 		Status:         status,
+		PaymentStatus:  "unpaid",
 	}
 
 	created, err := s.bookings.Create(ctx, b)
@@ -128,12 +133,9 @@ func (s *BookingService) Create(ctx context.Context, guestID string, req CreateB
 		_ = s.bookings.IncrementPromoUses(ctx, *promoCode)
 	}
 
-	// Уведомления и email
-	if status == models.BookingConfirmed {
-		go s.notifSvc.NotifyBookingConfirmed(context.Background(), created, prop)
-	} else {
-		go s.notifSvc.NotifyBookingRequest(context.Background(), created, prop)
-	}
+	// Уведомление отправляется только после оплаты (в webhook).
+	// Для instant_book тоже сначала нужна оплата.
+	_ = instantBook
 
 	return created, nil
 }
@@ -186,7 +188,7 @@ func (s *BookingService) RejectBooking(ctx context.Context, hostID, bookingID, r
 	return b, nil
 }
 
-// CancelBooking отменяет бронирование (гость или хост).
+// CancelBooking отменяет бронирование (гость или хост). При оплаченной брони инициирует возврат.
 func (s *BookingService) CancelBooking(ctx context.Context, userID, bookingID, reason string) (*models.Booking, error) {
 	b, err := s.bookings.GetByID(ctx, bookingID)
 	if err != nil {
@@ -195,7 +197,12 @@ func (s *BookingService) CancelBooking(ctx context.Context, userID, bookingID, r
 	if b.GuestID != userID && b.HostID != userID {
 		return nil, ErrBookingNotOwner
 	}
-	if b.Status != models.BookingPending && b.Status != models.BookingConfirmed {
+	allowedStatuses := map[models.BookingStatus]bool{
+		models.BookingPendingPayment: true,
+		models.BookingPending:        true,
+		models.BookingConfirmed:      true,
+	}
+	if !allowedStatuses[b.Status] {
 		return nil, ErrWrongStatus
 	}
 	r := &reason
@@ -204,6 +211,15 @@ func (s *BookingService) CancelBooking(ctx context.Context, userID, bookingID, r
 	}
 	b.Status = models.BookingCancelled
 	b.CancellationReason = r
+
+	// Возврат средств если бронь была оплачена
+	if b.PaymentStatus == "paid" && s.paymentSvc != nil {
+		go func() {
+			if err := s.paymentSvc.RefundBooking(context.Background(), bookingID); err != nil {
+				s.log.Error("booking: refund on cancel", zap.String("booking_id", bookingID), zap.Error(err))
+			}
+		}()
+	}
 
 	prop, _ := s.props.GetByID(ctx, b.PropertyID)
 	go s.notifSvc.NotifyBookingCancelled(context.Background(), b, prop, reason)

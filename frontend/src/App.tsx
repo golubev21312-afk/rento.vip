@@ -30,6 +30,8 @@ const VerifyEmail = lazy(() => import('@/pages/VerifyEmail'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
 const HostProfile = lazy(() => import('@/pages/HostProfile'))
 const SharedCollection = lazy(() => import('@/pages/SharedCollection'))
+const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'))
+const PaymentCancel = lazy(() => import('@/pages/PaymentCancel'))
 
 function PageLoader() {
   return (
@@ -85,6 +87,10 @@ export default function App() {
             <Route path="/properties/:slug" element={<PropertyDetail />} />
             <Route path="/collections/shared/:token" element={<SharedCollection />} />
             <Route path="/hosts/:id" element={<HostProfile />} />
+
+            {/* Payment (Фаза 08) */}
+            <Route path="/payment/success" element={<PaymentSuccess />} />
+            <Route path="/payment/cancel" element={<PaymentCancel />} />
 
             {/* Только для неавторизованных */}
             <Route

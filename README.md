@@ -21,7 +21,8 @@ RentFolio is a production-ready rental platform focused on UX and smooth animati
 |---|---|
 | API | Go 1.22 + Fiber v3 |
 | База данных | PostgreSQL 17 + pgx/v5 |
-| Миграции | golang-migrate v4 (19 миграций) |
+| Миграции | golang-migrate v4 (22 миграции) |
+| Платежи | Stripe Checkout Session + Webhooks |
 | Кэш | In-memory TTL map (без Redis) |
 | Auth | JWT (access 15min + refresh cookie 30d) |
 | Изображения | disintegration/imaging (WebP, blurhash) |
@@ -130,6 +131,7 @@ handler → service → repository
 - Карта объектов (Leaflet)
 - 360° виртуальный тур
 - Бронирование: Instant Book или Request
+- Оплата через Stripe Checkout (тестовый режим)
 - Промокоды и расчёт цены по ночам
 - Wishlist-коллекции с публичными ссылками
 - Чат с хозяином в реальном времени (WebSocket)
@@ -177,6 +179,8 @@ handler → service → repository
 | 016 | jwt_blacklist | отзыв токенов при logout |
 | 017 | translations | JSONB overlay (en/de) |
 | 018–019 | archived_at | мягкое удаление броней и объектов |
+| 020–021 | (reserved) | — |
+| 022 | payment_fields | payment_intent_id, payment_status, ENUM pending_payment |
 
 ---
 
@@ -194,6 +198,9 @@ WS    /api/ws/:convId              чат (JWT в первом фрейме)
 GET   /api/analytics/host          аналитика хоста
 GET   /api/currencies              курсы валют (TTL 1h)
 GET   /sitemap.xml                 динамический sitemap
+POST  /api/payments/checkout       создать Stripe Checkout Session
+POST  /api/payments/webhook        Stripe webhook (без JWT)
+GET   /api/payments/:id/status     статус оплаты бронирования
 ```
 
 ---
@@ -245,7 +252,6 @@ GET   /sitemap.xml                 динамический sitemap
 - [ ] Database read replicas
 
 ### Функциональность / Features
-- [ ] **Платёжная система** — интеграция с Stripe / ЮKassa (запланировано, в разработке)
 - [ ] Мобильное приложение (React Native)
 - [ ] AI-рекомендации объектов на основе истории просмотров
 - [ ] Интеграция с Google Maps / Яндекс.Карты
@@ -270,9 +276,15 @@ GET   /sitemap.xml                 динамический sitemap
 
 ## Платёжная система / Payment System
 
-> **RU** Интеграция платёжной системы (Stripe, ЮKassa) **запланирована и будет добавлена в следующей версии**. На данный момент бронирования фиксируются в системе без списания средств. Стоимость рассчитывается корректно с учётом динамических цен и промокодов.
+**RU** Интегрирован Stripe Checkout (тестовый режим). Флоу: гость создаёт бронь → статус `pending_payment` → оплата через Stripe → webhook обновляет статус на `paid` → хост подтверждает. Поддерживается возврат средств при отмене оплаченной брони.
 
-> **EN** Payment gateway integration (Stripe, ЮKassa) is **planned for the next release**. Currently bookings are recorded in the system without charging. Pricing is calculated correctly including dynamic rules and promo codes.
+Настройка: добавить `STRIPE_SECRET_KEY` и `STRIPE_WEBHOOK_SECRET` в `backend/.env`. Без ключей эндпоинт возвращает 503.
+
+**EN** Stripe Checkout integration (test mode). Flow: guest creates booking → status `pending_payment` → pay via Stripe → webhook sets `paid` → host confirms. Refunds supported on cancellation.
+
+Setup: add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to `backend/.env`. Without keys the endpoint returns 503.
+
+Документация: [`docs/PAYMENT_INTEGRATION.md`](docs/PAYMENT_INTEGRATION.md)
 
 ---
 

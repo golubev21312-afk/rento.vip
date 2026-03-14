@@ -1,16 +1,18 @@
 // BookingDetail — детали бронирования + Timeline
 import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { pageVariants } from '@/animations/variants'
 import { getBooking } from '@/api/bookings'
 import { startConversation } from '@/api/chat'
+import { createCheckoutSession } from '@/api/payments'
 import { useAuthStore } from '@/store/authStore'
 import BookingTimeline from '@/components/booking/BookingTimeline'
 import { ReviewForm } from '@/components/property/ReviewForm'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { MessageSquare, ChevronLeft } from 'lucide-react'
+import { MessageSquare, ChevronLeft, CreditCard } from 'lucide-react'
 import { getBookingReview } from '@/api/reviews'
 
 export default function BookingDetail() {
@@ -18,6 +20,7 @@ export default function BookingDetail() {
   const { t, i18n } = useTranslation('common')
   const { user } = useAuthStore()
   const navigate = useNavigate()
+  const [payLoading, setPayLoading] = useState(false)
 
   const { data: booking, isLoading, error } = useQuery({
     queryKey: ['booking', id],
@@ -31,6 +34,17 @@ export default function BookingDetail() {
     enabled: !!id && booking?.status === 'completed',
     retry: false,
   })
+
+  const handlePay = async () => {
+    if (!booking) return
+    setPayLoading(true)
+    try {
+      const { checkout_url } = await createCheckoutSession(booking.id)
+      window.location.href = checkout_url
+    } catch {
+      setPayLoading(false)
+    }
+  }
 
   const handleOpenChat = async () => {
     if (!booking || !user) return
@@ -144,6 +158,37 @@ export default function BookingDetail() {
               </div>
             </div>
 
+            {/* Блок: требуется оплата */}
+            {booking.status === 'pending_payment' && user?.id === booking.guest_id && (
+              <div
+                style={{
+                  padding: 'var(--space-5)',
+                  background: 'var(--color-warning-light, #fffbeb)',
+                  border: '1px solid var(--color-warning, #f59e0b)',
+                  borderRadius: 'var(--radius-xl)',
+                  marginBottom: 'var(--space-6)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+                  <div>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>{t('payment.payment_required')}</div>
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }}>
+                      {t('payment.payment_required_desc')}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handlePay}
+                    disabled={payLoading}
+                    className="btn-primary"
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}
+                  >
+                    <CreditCard size={16} />
+                    {payLoading ? '...' : `${t('payment.pay_now')} ${booking.total_price} ${booking.currency}`}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Детали оплаты */}
             <div
               style={{
@@ -175,6 +220,10 @@ export default function BookingDetail() {
                   value={`${booking.total_price} ${booking.currency}`}
                   bold
                 />
+                {/* Badge статуса оплаты */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                  <PaymentBadge status={booking.payment_status} t={t} />
+                </div>
               </div>
             </div>
 
@@ -258,5 +307,29 @@ function Row({
         {value}
       </span>
     </div>
+  )
+}
+
+function PaymentBadge({ status, t }: { status: string; t: (k: string) => string }) {
+  const map: Record<string, { bg: string; color: string; key: string }> = {
+    paid:       { bg: '#d1fae5', color: '#059669', key: 'payment.status_paid' },
+    unpaid:     { bg: '#fef3c7', color: '#b45309', key: 'payment.status_unpaid' },
+    processing: { bg: '#e0e7ff', color: '#4338ca', key: 'payment.status_processing' },
+    refunded:   { bg: '#dbeafe', color: '#1d4ed8', key: 'payment.status_refunded' },
+  }
+  const style = map[status] ?? map.unpaid
+  return (
+    <span
+      style={{
+        fontSize: 'var(--text-xs)',
+        padding: '2px 10px',
+        borderRadius: 'var(--radius-sm)',
+        background: style.bg,
+        color: style.color,
+        fontWeight: 600,
+      }}
+    >
+      {t(style.key)}
+    </span>
   )
 }

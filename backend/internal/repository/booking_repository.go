@@ -23,19 +23,37 @@ func NewBookingRepository(pool *db.Pool) *BookingRepository {
 	return &BookingRepository{pool: pool}
 }
 
+// selectCols — стандартный набор колонок для SELECT.
+const bookingSelectCols = `
+	id, property_id, guest_id, host_id, check_in, check_out,
+	guests_count, base_price, discount_amount, total_price,
+	currency, promo_code, status, payment_intent_id, payment_status,
+	cancellation_reason, archived_at, created_at, updated_at`
+
+func scanBooking(row interface {
+	Scan(...any) error
+}, b *models.Booking) error {
+	return row.Scan(
+		&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
+		&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
+		&b.Currency, &b.PromoCode, &b.Status, &b.PaymentIntentID, &b.PaymentStatus,
+		&b.CancellationReason, &b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
+	)
+}
+
 // Create вставляет бронирование. Возвращает ErrDateConflict при пересечении дат (EXCLUDE gist).
 func (r *BookingRepository) Create(ctx context.Context, b *models.Booking) (*models.Booking, error) {
 	const q = `
 		INSERT INTO bookings (property_id, guest_id, host_id, check_in, check_out,
 		                      guests_count, base_price, discount_amount, total_price,
-		                      currency, promo_code, status)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		                      currency, promo_code, status, payment_status)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		RETURNING id, created_at, updated_at`
 
 	err := r.pool.QueryRow(ctx, q,
 		b.PropertyID, b.GuestID, b.HostID, b.CheckIn, b.CheckOut,
 		b.GuestsCount, b.BasePrice, b.DiscountAmount, b.TotalPrice,
-		b.Currency, b.PromoCode, b.Status,
+		b.Currency, b.PromoCode, b.Status, b.PaymentStatus,
 	).Scan(&b.ID, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -49,22 +67,10 @@ func (r *BookingRepository) Create(ctx context.Context, b *models.Booking) (*mod
 
 // GetByID возвращает бронирование по ID.
 func (r *BookingRepository) GetByID(ctx context.Context, id string) (*models.Booking, error) {
-	const q = `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
-		FROM bookings
-		WHERE id = $1`
-
+	q := `SELECT` + bookingSelectCols + `
+		FROM bookings WHERE id = $1`
 	b := &models.Booking{}
-	err := r.pool.QueryRow(ctx, q, id).Scan(
-		&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-		&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-		&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-		&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-	)
-	if err != nil {
+	if err := scanBooking(r.pool.QueryRow(ctx, q, id), b); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -73,17 +79,40 @@ func (r *BookingRepository) GetByID(ctx context.Context, id string) (*models.Boo
 	return b, nil
 }
 
+// GetByPaymentIntent возвращает бронирование по Stripe payment_intent_id.
+func (r *BookingRepository) GetByPaymentIntent(ctx context.Context, intentID string) (*models.Booking, error) {
+	q := `SELECT` + bookingSelectCols + `
+		FROM bookings WHERE payment_intent_id = $1`
+	b := &models.Booking{}
+	if err := scanBooking(r.pool.QueryRow(ctx, q, intentID), b); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("booking_repo: get_by_payment_intent: %w", err)
+	}
+	return b, nil
+}
+
+// UpdatePayment обновляет payment_intent_id и payment_status.
+func (r *BookingRepository) UpdatePayment(ctx context.Context, id, paymentIntentID, paymentStatus string) error {
+	const q = `
+		UPDATE bookings
+		SET payment_intent_id = $2, payment_status = $3, updated_at = NOW()
+		WHERE id = $1`
+	_, err := r.pool.Exec(ctx, q, id, paymentIntentID, paymentStatus)
+	if err != nil {
+		return fmt.Errorf("booking_repo: update_payment: %w", err)
+	}
+	return nil
+}
+
 // ListByGuest возвращает бронирования гостя с cursor-пагинацией.
 func (r *BookingRepository) ListByGuest(ctx context.Context, guestID, cursor string, limit int) ([]*models.Booking, string, error) {
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
 	var args []any
-	q := `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
 		WHERE guest_id = $1 AND archived_at IS NULL`
 	args = append(args, guestID)
@@ -104,7 +133,7 @@ func (r *BookingRepository) ListByGuest(ctx context.Context, guestID, cursor str
 	}
 	defer rows.Close()
 
-	return scanBookingRowsPgx(rows, limit)
+	return scanBookingRows(rows, limit)
 }
 
 // ListByHost возвращает бронирования хоста с cursor-пагинацией.
@@ -113,11 +142,7 @@ func (r *BookingRepository) ListByHost(ctx context.Context, hostID, cursor strin
 		limit = 20
 	}
 	var args []any
-	q := `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
 		WHERE host_id = $1 AND archived_at IS NULL`
 	args = append(args, hostID)
@@ -138,7 +163,7 @@ func (r *BookingRepository) ListByHost(ctx context.Context, hostID, cursor strin
 	}
 	defer rows.Close()
 
-	return scanBookingRowsPgx(rows, limit)
+	return scanBookingRows(rows, limit)
 }
 
 // UpdateStatus обновляет статус и причину отмены.
@@ -154,15 +179,11 @@ func (r *BookingRepository) UpdateStatus(ctx context.Context, id string, status 
 	return nil
 }
 
-// GetPendingExpired возвращает pending-бронирования старше 24 часов.
+// GetPendingExpired возвращает pending/pending_payment-бронирования старше 24 часов.
 func (r *BookingRepository) GetPendingExpired(ctx context.Context) ([]*models.Booking, error) {
-	const q = `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
-		WHERE status = 'pending' AND created_at < NOW() - INTERVAL '24 hours'`
+		WHERE status IN ('pending', 'pending_payment') AND created_at < NOW() - INTERVAL '24 hours'`
 
 	rows, err := r.pool.Query(ctx, q)
 	if err != nil {
@@ -173,12 +194,7 @@ func (r *BookingRepository) GetPendingExpired(ctx context.Context) ([]*models.Bo
 	var result []*models.Booking
 	for rows.Next() {
 		b := &models.Booking{}
-		if err := rows.Scan(
-			&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-			&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-			&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-			&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-		); err != nil {
+		if err := scanBooking(rows, b); err != nil {
 			return nil, err
 		}
 		result = append(result, b)
@@ -188,11 +204,7 @@ func (r *BookingRepository) GetPendingExpired(ctx context.Context) ([]*models.Bo
 
 // GetConfirmedExpired возвращает confirmed-брони, у которых check_out уже прошёл.
 func (r *BookingRepository) GetConfirmedExpired(ctx context.Context) ([]*models.Booking, error) {
-	const q = `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
 		WHERE status = 'confirmed' AND check_out < NOW()`
 
@@ -205,12 +217,7 @@ func (r *BookingRepository) GetConfirmedExpired(ctx context.Context) ([]*models.
 	var result []*models.Booking
 	for rows.Next() {
 		b := &models.Booking{}
-		if err := rows.Scan(
-			&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-			&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-			&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-			&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-		); err != nil {
+		if err := scanBooking(rows, b); err != nil {
 			return nil, err
 		}
 		result = append(result, b)
@@ -242,11 +249,7 @@ func (r *BookingRepository) ListArchivedByGuest(ctx context.Context, guestID str
 	if limit <= 0 || limit > 50 {
 		limit = 50
 	}
-	const q = `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
 		WHERE guest_id = $1 AND archived_at IS NOT NULL
 		ORDER BY archived_at DESC LIMIT $2`
@@ -260,12 +263,7 @@ func (r *BookingRepository) ListArchivedByGuest(ctx context.Context, guestID str
 	var result []*models.Booking
 	for rows.Next() {
 		b := &models.Booking{}
-		if err := rows.Scan(
-			&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-			&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-			&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-			&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-		); err != nil {
+		if err := scanBooking(rows, b); err != nil {
 			return nil, err
 		}
 		result = append(result, b)
@@ -278,11 +276,7 @@ func (r *BookingRepository) ListArchivedByHost(ctx context.Context, hostID strin
 	if limit <= 0 || limit > 50 {
 		limit = 50
 	}
-	const q = `
-		SELECT id, property_id, guest_id, host_id, check_in, check_out,
-		       guests_count, base_price, discount_amount, total_price,
-		       currency, promo_code, status, cancellation_reason,
-		       archived_at, created_at, updated_at
+	q := `SELECT` + bookingSelectCols + `
 		FROM bookings
 		WHERE host_id = $1 AND archived_at IS NOT NULL
 		ORDER BY archived_at DESC LIMIT $2`
@@ -296,12 +290,7 @@ func (r *BookingRepository) ListArchivedByHost(ctx context.Context, hostID strin
 	var result []*models.Booking
 	for rows.Next() {
 		b := &models.Booking{}
-		if err := rows.Scan(
-			&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-			&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-			&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-			&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-		); err != nil {
+		if err := scanBooking(rows, b); err != nil {
 			return nil, err
 		}
 		result = append(result, b)
@@ -339,16 +328,11 @@ func (r *BookingRepository) IncrementPromoUses(ctx context.Context, code string)
 
 // ── вспомогательные ─────────────────────────────────────────────────────────
 
-func scanBookingRowsPgx(rows pgx.Rows, limit int) ([]*models.Booking, string, error) {
+func scanBookingRows(rows pgx.Rows, limit int) ([]*models.Booking, string, error) {
 	var bookings []*models.Booking
 	for rows.Next() {
 		b := &models.Booking{}
-		if err := rows.Scan(
-			&b.ID, &b.PropertyID, &b.GuestID, &b.HostID, &b.CheckIn, &b.CheckOut,
-			&b.GuestsCount, &b.BasePrice, &b.DiscountAmount, &b.TotalPrice,
-			&b.Currency, &b.PromoCode, &b.Status, &b.CancellationReason,
-			&b.ArchivedAt, &b.CreatedAt, &b.UpdatedAt,
-		); err != nil {
+		if err := scanBooking(rows, b); err != nil {
 			return nil, "", err
 		}
 		bookings = append(bookings, b)
